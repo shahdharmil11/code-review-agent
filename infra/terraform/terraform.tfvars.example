@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+region       = "<aws-region>"
+cluster_name = "<cluster-name>"
+db_password  = "<strong-password>"
+
+# Optional
+# environment              = "staging"
+# github_actions_role_name = "github-actions-ai-reviewer"
