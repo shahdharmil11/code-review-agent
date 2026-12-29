@@ -1,0 +1,125 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://codereviewer:codereviewer@postgres:5432/codereviewer
+  REDIS_URL: redis://redis:6379/0
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: codereviewer
+      POSTGRES_PASSWORD: codereviewer
+      POSTGRES_DB: codereviewer
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codereviewer"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: services/webhook/Dockerfile
+    working_dir: /db
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+    depends_on:
+      - webhook
+
+  webhook:
+    build:
+      context: .
+      dockerfile: services/webhook/Dockerfile
+    ports:
+      - "8001:8001"
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      <<: *app-env
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://us.cloud.langfuse.com}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  reviewer:
+    build:
+      context: .
+      dockerfile: services/reviewer/Dockerfile
+    ports:
+      - "8003:8003"
+    environment:
+      <<: *app-env
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  learner:
+    build:
+      context: .
+      dockerfile: services/learner/Dockerfile
+    ports:
+      - "8004:8004"
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  webhook-worker:
+    build:
+      context: .
+      dockerfile: services/webhook/Dockerfile
+    command: ["celery", "-A", "worker", "worker", "--loglevel=info", "-Q", "webhook"]
+    environment: *app-env
+    depends_on:
+      - redis
+      - orchestrator
+
+  learner-worker:
+    build:
+      context: .
+      dockerfile: services/learner/Dockerfile
+    command: ["celery", "-A", "worker", "worker", "--loglevel=info", "-Q", "learning"]
+    environment: *app-env
+    depends_on:
+      - redis
+      - learner
+
+volumes:
+  pgdata:
