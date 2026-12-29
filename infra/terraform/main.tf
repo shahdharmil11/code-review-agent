@@ -243,3 +243,63 @@ resource "aws_elasticache_cluster" "redis" {
     Environment = var.environment
   }
 }
+
+resource "aws_ecr_repository" "gateway" {
+  name                 = "gateway"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_ecr_repository" "webhook" {
+  name                 = "webhook"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_ecr_repository" "orchestrator" {
+  name                 = "orchestrator"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_ecr_repository" "reviewer" {
+  name                 = "reviewer"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_ecr_repository" "learner" {
+  name                 = "learner"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_ecr_repository" "evaluate" {
+  name                 = "evaluate"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true
+
+  tags = {
+    Environment = var.environment
+  }
+}
