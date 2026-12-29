@@ -14,3 +14,13 @@ app = FastAPI()
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+def _finding_summary_line(f: dict) -> str:
+    severity = f.get("severity", "info").upper()
+    return f"**[{severity}]** `{f.get('file', 'unknown')}:{f.get('line', '?')}` ({f.get('agent', '')})\n{f.get('message', '')}\n"
+
+
+def _build_summary(findings: list) -> str:
+    lines = ["## AI Code Review\n"] + [_finding_summary_line(f) for f in findings]
+    return "\n".join(lines)
