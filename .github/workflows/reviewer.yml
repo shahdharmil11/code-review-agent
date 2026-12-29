@@ -1,0 +1,18 @@
+name: Reviewer CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/reviewer/**"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: reviewer
+    secrets: inherit
