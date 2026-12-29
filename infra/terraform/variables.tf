@@ -13,3 +13,9 @@ variable "environment" {
   type        = string
   default     = "staging"
 }
+
+variable "github_actions_role_name" {
+  description = "Existing IAM role that GitHub Actions assumes to deploy to the cluster"
+  type        = string
+  default     = "github-actions-ai-reviewer"
+}
