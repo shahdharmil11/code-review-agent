@@ -46,8 +46,8 @@ docs/            setup guide and architecture
 ## Roadmap
 
 - [x] Repository setup and CI checks
-- [ ] Database schema
-- [ ] Gateway, webhook, orchestrator, reviewer and learner services
+- [x] Database schema
+- [x] Gateway, webhook, orchestrator, reviewer and learner services
 - [ ] Local development stack (Docker Compose)
 - [ ] End-to-end tests
 - [ ] AWS infrastructure and deployment pipeline
