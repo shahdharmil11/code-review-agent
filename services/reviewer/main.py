@@ -65,6 +65,13 @@ async def post_review(request: ReviewRequest):
             headers=headers,
             timeout=30,
         )
+        if response.status_code == 422 and inline_comments:
+            response = await client.post(
+                url,
+                json={"event": "COMMENT", "body": summary},
+                headers=headers,
+                timeout=30,
+            )
         response.raise_for_status()
 
     return {"status": "ok"}
