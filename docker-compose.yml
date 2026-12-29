@@ -101,5 +101,25 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  webhook-worker:
+    build:
+      context: .
+      dockerfile: services/webhook/Dockerfile
+    command: ["celery", "-A", "worker", "worker", "--loglevel=info", "-Q", "webhook"]
+    environment: *app-env
+    depends_on:
+      - redis
+      - orchestrator
+
+  learner-worker:
+    build:
+      context: .
+      dockerfile: services/learner/Dockerfile
+    command: ["celery", "-A", "worker", "worker", "--loglevel=info", "-Q", "learning"]
+    environment: *app-env
+    depends_on:
+      - redis
+      - learner
+
 volumes:
   pgdata:
