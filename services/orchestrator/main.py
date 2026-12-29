@@ -3,10 +3,12 @@ import time
 import httpx
 import jwt
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-from models import Settings
+from models import Settings, Finding, Pattern, AnalyzeRequest
+from graph import build_graph
 
 settings = Settings()
 engine = create_async_engine(settings.database_url)
@@ -18,6 +20,51 @@ app = FastAPI()
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.post("/analyze", status_code=202)
+async def analyze(request: AnalyzeRequest):
+    token = await get_installation_token(request.installation_id)
+    diff = await fetch_diff(request.repo_full_name, request.pr_number, token)
+
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(
+            select(Pattern)
+            .where(Pattern.repo_full_name == request.repo_full_name)
+            .order_by(Pattern.frequency.desc())
+            .limit(10)
+        )
+        patterns = [row.pattern_text for row in result.scalars().all()]
+
+    state = build_graph().invoke({"diff": diff, "patterns": patterns, "findings": []})
+    findings_data = state.get("findings", [])
+
+    async with AsyncSessionLocal() as session:
+        for f in findings_data:
+            session.add(Finding(
+                pr_id=request.pr_id,
+                file=f.get("file"),
+                line=f.get("line"),
+                severity=f.get("severity"),
+                message=f.get("message"),
+                agent=f.get("agent"),
+            ))
+        await session.commit()
+
+    async with httpx.AsyncClient() as client:
+        await client.post(
+            "http://reviewer:8003/post-review",
+            json={
+                "pr_id": str(request.pr_id),
+                "repo_full_name": request.repo_full_name,
+                "pr_number": request.pr_number,
+                "installation_id": request.installation_id,
+                "findings": findings_data,
+            },
+            timeout=60,
+        )
+
+    return {"status": "accepted"}
 
 
 async def get_installation_token(installation_id: int) -> str:
