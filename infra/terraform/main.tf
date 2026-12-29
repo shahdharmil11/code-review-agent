@@ -303,3 +303,11 @@ resource "aws_ecr_repository" "evaluate" {
     Environment = var.environment
   }
 }
+
+resource "aws_s3_bucket" "reports" {
+  bucket = "ai-code-reviewer-reports"
+
+  tags = {
+    Environment = var.environment
+  }
+}
