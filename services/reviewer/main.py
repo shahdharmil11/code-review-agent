@@ -3,10 +3,11 @@ import time
 import httpx
 import jwt
 from fastapi import FastAPI
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-from models import Settings, ReviewRequest
+from models import Settings, PullRequest, ReviewRequest
 
 settings = Settings()
 engine = create_async_engine(settings.database_url)
@@ -73,6 +74,12 @@ async def post_review(request: ReviewRequest):
                 timeout=30,
             )
         response.raise_for_status()
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            update(PullRequest).where(PullRequest.id == request.pr_id).values(status="reviewed")
+        )
+        await session.commit()
 
     return {"status": "ok"}
 
