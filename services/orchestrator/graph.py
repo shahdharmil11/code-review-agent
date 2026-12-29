@@ -49,3 +49,45 @@ def make_node(agent_name: str, get_prompt):
         return {"findings": items}
     return node
 
+
+def _style_prompt(state: GraphState) -> str:
+    patterns_str = "\n".join(state["patterns"]) if state["patterns"] else "None"
+    return f"You are a code style reviewer. Review this git diff for formatting, readability, and consistency issues. Common patterns this team has had before: {patterns_str}. Return only a JSON array. Each item must have keys: file, line, severity, message."
+
+
+def merge_node(state: GraphState) -> dict:
+    seen = set()
+    merged = []
+    for finding in state["findings"]:
+        key = (finding.get("file"), finding.get("line"), finding.get("agent"), finding.get("message"))
+        if key not in seen:
+            seen.add(key)
+            merged.append(finding)
+    return {"findings": merged}
+
+
+def fan_out(state: GraphState):
+    return [
+        Send("static_analysis", state),
+        Send("security", state),
+        Send("style", state),
+        Send("architecture", state),
+    ]
+
+
+def build_graph() -> StateGraph:
+    builder = StateGraph(GraphState)
+
+    builder.add_node("static_analysis", make_node("static_analysis", PROMPTS["static_analysis"]))
+    builder.add_node("security", make_node("security", PROMPTS["security"]))
+    builder.add_node("style", make_node("style", _style_prompt))
+    builder.add_node("architecture", make_node("architecture", PROMPTS["architecture"]))
+    builder.add_node("merge", merge_node)
+
+    builder.set_conditional_entry_point(fan_out)
+
+    for name in ("static_analysis", "security", "style", "architecture"):
+        builder.add_edge(name, "merge")
+    builder.add_edge("merge", END)
+
+    return builder.compile()
