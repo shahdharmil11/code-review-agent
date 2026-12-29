@@ -19,3 +19,9 @@ variable "github_actions_role_name" {
   type        = string
   default     = "github-actions-ai-reviewer"
 }
+
+variable "db_password" {
+  description = "RDS master password"
+  type        = string
+  sensitive   = true
+}
