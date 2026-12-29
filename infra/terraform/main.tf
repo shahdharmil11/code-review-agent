@@ -194,3 +194,52 @@ resource "aws_db_instance" "postgres" {
     Environment = var.environment
   }
 }
+
+resource "aws_security_group" "elasticache" {
+  name        = "${var.cluster_name}-redis-sg"
+  description = "Allow Redis access from within VPC"
+  vpc_id      = module.vpc.vpc_id
+
+  lifecycle {
+    create_before_destroy = true
+  }
+
+  ingress {
+    from_port   = 6379
+    to_port     = 6379
+    protocol    = "tcp"
+    cidr_blocks = ["10.0.0.0/16"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_elasticache_subnet_group" "main" {
+  name       = "${var.cluster_name}-cache-subnet"
+  subnet_ids = module.vpc.public_subnets
+}
+
+resource "aws_elasticache_cluster" "redis" {
+  cluster_id           = "${var.cluster_name}-redis"
+  engine               = "redis"
+  engine_version       = "7.0"
+  node_type            = "cache.t3.micro"
+  num_cache_nodes      = 1
+  parameter_group_name = "default.redis7"
+
+  subnet_group_name  = aws_elasticache_subnet_group.main.name
+  security_group_ids = [aws_security_group.elasticache.id]
+
+  tags = {
+    Environment = var.environment
+  }
+}
