@@ -67,3 +67,24 @@ async def test_merge_learns_from_the_latest_commit(db, queued):
 
     assert response.status_code == 202
     assert queued == [("learning", ["acme/shop", latest])]
+
+
+async def test_same_commit_is_skipped_while_it_is_handled(db, queued):
+    await add_pr(db, "aaa", status="pending")
+
+    response = await send("opened", sha="aaa")
+
+    assert response.json() == {"status": "already_processing"}
+    assert queued == []
+
+
+async def test_failed_commit_can_be_sent_again(db, queued):
+    pr_id = await add_pr(db, "aaa", status="failed")
+
+    response = await send("opened", sha="aaa")
+
+    assert response.json() == {"status": "accepted"}
+    assert queued == [("webhook", [pr_id, 7, "acme/shop", "aaa", 1])]
+    async with db() as session:
+        rows = (await session.execute(select(PullRequest))).scalars().all()
+    assert [row.status for row in rows] == ["pending"]

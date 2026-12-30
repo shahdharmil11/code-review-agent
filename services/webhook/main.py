@@ -60,17 +60,21 @@ async def receive_event(request: Request):
                 PullRequest.head_sha == head_sha,
             )
         )
-        if result.scalar_one_or_none():
+        pr_record = result.scalar_one_or_none()
+        if pr_record and pr_record.status != "failed":
             return {"status": "already_processing"}
 
-        pr_record = PullRequest(
-            repo_full_name=repo_full_name,
-            pr_number=pr_number,
-            head_sha=head_sha,
-            installation_id=installation_id,
-            status="pending",
-        )
-        session.add(pr_record)
+        if pr_record:
+            pr_record.status = "pending"
+        else:
+            pr_record = PullRequest(
+                repo_full_name=repo_full_name,
+                pr_number=pr_number,
+                head_sha=head_sha,
+                installation_id=installation_id,
+                status="pending",
+            )
+            session.add(pr_record)
         await session.commit()
         await session.refresh(pr_record)
         pr_id = str(pr_record.id)
