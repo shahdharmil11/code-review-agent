@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from models import Settings, PullRequest, Base
-from worker import analyze_pr, trigger_learning
+from worker import analyze_pr, app as celery_app
 
 settings = Settings()
 engine = create_async_engine(settings.database_url)
@@ -38,7 +38,7 @@ async def receive_event(request: Request):
             )
             pr = result.scalar_one_or_none()
             if pr:
-                trigger_learning.apply_async(args=[repo_full_name, str(pr.id)], queue="learning")
+                celery_app.send_task("trigger_learning", args=[repo_full_name, str(pr.id)], queue="learning")
         return {"status": "accepted"}
 
     if action not in ("opened", "reopened", "synchronize"):
