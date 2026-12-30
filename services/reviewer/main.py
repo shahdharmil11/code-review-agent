@@ -35,10 +35,11 @@ def _build_summary(findings: list) -> str:
 
 @app.post("/post-review")
 async def post_review(request: ReviewRequest):
-    token = get_installation_token(request.installation_id)
-
     if not request.findings:
+        await mark_reviewed(request.pr_id)
         return {"status": "ok"}
+
+    token = get_installation_token(request.installation_id)
 
     inline_comments = []
     for f in request.findings:
@@ -77,13 +78,14 @@ async def post_review(request: ReviewRequest):
             )
         response.raise_for_status()
 
-    async with AsyncSessionLocal() as session:
-        await session.execute(
-            update(PullRequest).where(PullRequest.id == request.pr_id).values(status="reviewed")
-        )
-        await session.commit()
-
+    await mark_reviewed(request.pr_id)
     return {"status": "ok"}
+
+
+async def mark_reviewed(pr_id):
+    async with AsyncSessionLocal() as session:
+        await session.execute(update(PullRequest).where(PullRequest.id == pr_id).values(status="reviewed"))
+        await session.commit()
 
 
 def get_installation_token(installation_id: int) -> str:

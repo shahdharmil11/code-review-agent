@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from models import Settings, PullRequest, Base
-from worker import analyze_pr, trigger_learning
+from worker import analyze_pr, app as celery_app
 
 settings = Settings()
 engine = create_async_engine(settings.database_url)
@@ -31,14 +31,17 @@ async def receive_event(request: Request):
         repo_full_name = body.get("repository", {}).get("full_name", "")
         async with AsyncSessionLocal() as session:
             result = await session.execute(
-                select(PullRequest).where(
+                select(PullRequest)
+                .where(
                     PullRequest.repo_full_name == repo_full_name,
                     PullRequest.pr_number == pr_number,
                 )
+                .order_by(PullRequest.created_at.desc())
+                .limit(1)
             )
             pr = result.scalar_one_or_none()
             if pr:
-                trigger_learning.apply_async(args=[repo_full_name, str(pr.id)], queue="learning")
+                celery_app.send_task("trigger_learning", args=[repo_full_name, str(pr.id)], queue="learning")
         return {"status": "accepted"}
 
     if action not in ("opened", "reopened", "synchronize"):
@@ -57,17 +60,21 @@ async def receive_event(request: Request):
                 PullRequest.head_sha == head_sha,
             )
         )
-        if result.scalar_one_or_none():
+        pr_record = result.scalar_one_or_none()
+        if pr_record and pr_record.status != "failed":
             return {"status": "already_processing"}
 
-        pr_record = PullRequest(
-            repo_full_name=repo_full_name,
-            pr_number=pr_number,
-            head_sha=head_sha,
-            installation_id=installation_id,
-            status="pending",
-        )
-        session.add(pr_record)
+        if pr_record:
+            pr_record.status = "pending"
+        else:
+            pr_record = PullRequest(
+                repo_full_name=repo_full_name,
+                pr_number=pr_number,
+                head_sha=head_sha,
+                installation_id=installation_id,
+                status="pending",
+            )
+            session.add(pr_record)
         await session.commit()
         await session.refresh(pr_record)
         pr_id = str(pr_record.id)

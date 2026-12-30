@@ -1,4 +1,4 @@
-.PHONY: up down logs ps migrate health clean
+.PHONY: up down logs ps migrate health clean test
 
 up:
 	docker compose up -d --build
@@ -22,3 +22,13 @@ health:
 
 clean:
 	docker compose down -v
+
+# Services share module names (main, models), so each one gets its own run
+test:
+	@set -e; for svc in $(notdir $(wildcard tests/*)); do \
+		[ -d tests/$$svc ] || continue; echo "== $$svc"; \
+		(cd tests/$$svc && PYTHONPATH=../../services/$$svc uv run -q --no-project --python 3.11 \
+			--with-requirements ../../services/$$svc/requirements.txt \
+			--with-requirements ../requirements.txt \
+			pytest -q -p no:cacheprovider .); \
+	done
