@@ -31,6 +31,7 @@ class GraphState(TypedDict):
     diff: str
     patterns: list[str]
     findings: Annotated[list[dict], operator.add]
+    merged: list[dict]
 
 
 def make_node(agent_name: str, get_prompt):
@@ -63,7 +64,7 @@ def merge_node(state: GraphState) -> dict:
         if key not in seen:
             seen.add(key)
             merged.append(finding)
-    return {"findings": merged}
+    return {"merged": merged}
 
 
 def fan_out(state: GraphState):
