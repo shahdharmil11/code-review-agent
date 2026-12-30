@@ -31,10 +31,13 @@ async def receive_event(request: Request):
         repo_full_name = body.get("repository", {}).get("full_name", "")
         async with AsyncSessionLocal() as session:
             result = await session.execute(
-                select(PullRequest).where(
+                select(PullRequest)
+                .where(
                     PullRequest.repo_full_name == repo_full_name,
                     PullRequest.pr_number == pr_number,
                 )
+                .order_by(PullRequest.created_at.desc())
+                .limit(1)
             )
             pr = result.scalar_one_or_none()
             if pr:
