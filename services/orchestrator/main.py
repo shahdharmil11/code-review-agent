@@ -38,7 +38,7 @@ async def analyze(request: AnalyzeRequest):
         )
         patterns = [row.pattern_text for row in result.scalars().all()]
 
-    state = build_graph().invoke({"diff": diff, "patterns": patterns, "findings": []})
+    state = await build_graph().ainvoke({"diff": diff, "patterns": patterns, "findings": []})
     findings_data = state.get("merged", [])
 
     async with AsyncSessionLocal() as session:
